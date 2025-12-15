@@ -1,0 +1,26 @@
+Data/
+
+# === DATA (never commit) ===
+Data/
+*.csv
+*.parquet
+*.feather
+*.pkl
+*.joblib
+*.db
+
+# === PYTHON ===
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# === OS ===
+.DS_Store
+
+# data
+Data/
+*.csv
+*.parquet
+*.pkl
+*.joblib
