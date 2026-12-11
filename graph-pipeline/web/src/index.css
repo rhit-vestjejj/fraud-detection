@@ -1,0 +1,6 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Optional: small tweaks to make the app feel a bit tighter without extra libs */
+html, body, #root { height: 100%; }

@@ -1,0 +1,109 @@
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.3.0
+    ports: ["22181:2181"]
+    environment:
+      ZOOKEEPER_CLIENT_PORT: "2181"
+      ZOOKEEPER_TICK_TIME: "2000"
+    networks: [app-network]
+
+  kafka:
+    image: confluentinc/cp-kafka:7.3.0
+    depends_on: [zookeeper]
+    ports:
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: "1"
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
+      KAFKA_LISTENERS: "PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:29092"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092,PLAINTEXT_HOST://127.0.0.1:29092"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+    networks: [app-network]
+
+  mongo:
+    image: mongo:6.0
+    ports: ["27018:27017"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: "root"
+      MONGO_INITDB_ROOT_PASSWORD: "cassandra25"
+    volumes:
+      - mongo_data:/data/db
+    networks: [app-network]
+    
+  neo4j:
+    image: neo4j:5.13
+    ports:
+      - "7475:7474"
+      - "7688:7687"
+    environment:
+      NEO4J_AUTH: "neo4j/cassandra25"
+      NEO4J_dbms_default__listen__address: "0.0.0.0"
+      NEO4J_dbms_connector_bolt_tls__level: "DISABLED"
+      NEO4J_dbms_connector_bolt_advertised__address: "localhost:7688"
+      NEO4J_dbms_connector_http_listen__address: "0.0.0.0:7474"
+      NEO4J_dbms_connector_http_advertised__address: "localhost:7475"
+    volumes:
+      - neo4j_data:/data
+    networks: [app-network]
+
+  cassandra-1:
+    image: cassandra:4.1
+    container_name: cassandra-1
+    environment:
+      CASSANDRA_CLUSTER_NAME: "MyCluster"
+      CASSANDRA_DC: "datacenter1"
+      CASSANDRA_RACK: "MyRack"
+      CASSANDRA_SEEDS: "cassandra-1"
+      CASSANDRA_LISTEN_ADDRESS: "auto"
+    ports:
+      - "9042:9042"
+    volumes:
+      - cassandra_data_1:/var/lib/cassandra
+    networks: [app-network]
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    environment:
+      NEO4J_URI: "bolt://neo4j:7687"
+      NEO4J_USER: "neo4j"
+      NEO4J_PASS: "cassandra25"
+      CASSANDRA_HOSTS: "cassandra-1"
+      CASSANDRA_PORT: "9042"
+      CASSANDRA_KEYSPACE: "eventdata"
+      MONGO_URI: "mongodb://root:cassandra25@mongo:27017/?authSource=admin"
+      MONGO_DB: "fraud"
+      API_MAX_ROWS: "500"
+      API_DEFAULT_TIMEOUT_MS: "4000"
+      FLASK_ENV: "production"
+    ports:
+      - "8000:8000"
+    depends_on:
+      - neo4j
+      - mongo
+      - cassandra-1
+    networks: [app-network]
+
+  web:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./web:/app
+    command: sh -c "npm ci || npm install && npm run dev -- --host 0.0.0.0 --port 5173"
+    environment:
+      VITE_API_BASE: "http://localhost:58000"
+    ports:
+      - "5173:5173"
+    networks: [app-network]
+
+volumes:
+  cassandra_data_1:
+  mongo_data:
+  neo4j_data:
+
+networks:
+  app-network:
+    driver: bridge
